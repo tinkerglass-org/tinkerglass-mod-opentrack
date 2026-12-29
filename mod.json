@@ -24,8 +24,12 @@
   "requires": {
     "core.hub": "^1.0.0"
   },
-  "default": false,
-  "maturity": "alpha",
+  "maturity": "beta",
+  "images": [
+    "docs/screenshots/settings.png",
+    "docs/screenshots/head-pose.png",
+    "docs/screenshots/web-panel.png"
+  ],
   "capabilities": [
     "head tracking (the goggles' IMU through core.hub, while a PC address is set or a PC is connected)",
     "UDP datagrams of the head orientation to the PC address in its settings, with no password or encryption",
