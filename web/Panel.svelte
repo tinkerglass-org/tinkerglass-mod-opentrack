@@ -274,7 +274,7 @@
   input[aria-invalid="true"] { border-color: var(--bad); }
   .bad { color: var(--bad); }
   .pose { display: grid; justify-items: center; gap: 12px; }
-  canvas { width: 33%; min-width: 160px; aspect-ratio: 4 / 3; height: auto; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2); }
+  canvas { width: 80%; min-width: 160px; aspect-ratio: 4 / 3; height: auto; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2); }
   .readout { display: grid; grid-template-columns: auto 5.5em; gap: 2px 14px; margin: 0; }
   .readout dt { color: var(--muted); }
   .readout dd { margin: 0; text-align: right; }
