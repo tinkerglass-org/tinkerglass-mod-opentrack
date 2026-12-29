@@ -1,0 +1,112 @@
+{
+  "$schema": "https://tinkerglass.org/contract/mod.schema.json",
+  "schema": 3,
+  "sdk": "^1.10.0",
+  "id": "opentrack",
+  "name": "OpenTrack",
+  "version": "0.1.0",
+  "summary": "Head tracking for games: the goggles' head orientation as OpenTrack UDP, over the network or USB.",
+  "description": "Sends the head orientation of the goggles' IMU to OpenTrack's \"UDP over network\" input (six little-endian doubles: x, y, z, yaw, pitch, roll). Two ways: the goggles send UDP to the PC address set here, over the Network mod's link or any other network the PC and the goggles share; or tg run opentrack on the PC reads the same data over the USB cable and relays it to UDP on the PC itself (127.0.0.1:4242 by default). The goggles' IMU runs only while one of them is in use. Start it with its switch (More → tinkerglass → Mods → OpenTrack), or with tg run opentrack. Recenter with the page's Recenter row or r in tg run opentrack.",
+  "authors": [
+    {
+      "name": "Steffen Vogel",
+      "github": "https://github.com/stv0g"
+    }
+  ],
+  "license": "AGPL-3.0-or-later",
+  "links": {
+    "source": "https://github.com/tinkerglass-org/tinkerglass-mod-opentrack",
+    "issues": "https://github.com/tinkerglass-org/tinkerglass-mod-opentrack/issues"
+  },
+  "platforms": {
+    "zv902": "1.0.1600"
+  },
+  "requires": {
+    "core.hub": "^1.0.0"
+  },
+  "default": false,
+  "maturity": "alpha",
+  "capabilities": [
+    "head tracking (the goggles' IMU through core.hub, while a PC address is set or a PC is connected)",
+    "UDP datagrams of the head orientation to the PC address in its settings, with no password or encryption",
+    "a link stream to the PC (core.link)"
+  ],
+  "build": {
+    "bins": {
+      "opentrack": {
+        "src": [
+          "src/opentrack.c"
+        ],
+        "libs": [
+          "m"
+        ]
+      }
+    }
+  },
+  "assets": [
+    "LICENSE",
+    "NOTICE"
+  ],
+  "menu": [
+    {
+      "label": "OpenTrack",
+      "subtitle": "Head tracking to a PC over UDP or USB",
+      "run": "opentrack",
+      "args": [],
+      "priority": 200,
+      "kind": "toggle",
+      "state": "opentrack/opentrack.pid"
+    },
+    {
+      "label": "Recenter",
+      "subtitle": "Straight ahead is where the head points now",
+      "run": "opentrack",
+      "args": [
+        "recenter"
+      ],
+      "priority": 210,
+      "kind": "action"
+    }
+  ],
+  "config": {
+    "host": {
+      "type": "string",
+      "label": "PC address",
+      "default": "",
+      "live": true,
+      "help": "IPv4 address of the PC that runs OpenTrack: the goggles send UDP to it, whatever network connects them. Empty: no UDP from the goggles (tg run opentrack relays over USB instead)."
+    },
+    "port": {
+      "type": "string",
+      "label": "UDP port",
+      "default": "4242",
+      "live": true,
+      "help": "OpenTrack's \"UDP over network\" port on the PC, 1 to 65535."
+    }
+  },
+  "home": {
+    "order": 40,
+    "glyph": "person",
+    "idle": "Off",
+    "hint": "Switch it on to send head tracking",
+    "footer": "Head",
+    "pills": [
+      "person"
+    ],
+    "logs": [
+      {
+        "label": "OpenTrack",
+        "file": "opentrack.log"
+      }
+    ]
+  },
+  "page": {
+    "status": true
+  },
+  "host": {
+    "any": {
+      "file": "opentrack.tar.gz",
+      "run": ["node", "./main.mjs"]
+    }
+  }
+}
