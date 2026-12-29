@@ -14,10 +14,10 @@
   const RELAY_HOST_KEY = "relay_host", RELAY_PORT_KEY = "relay_port";
   const STATE_FILE = "/data/tinkerglass/run/opentrack/opentrack.pid";
   const MENU_TOGGLE = 0, MENU_RECENTER = 1;
-  const READOUT_MS = 100, STOP_GRACE_MS = 1500;
+  const READOUT_MS = 100, STOP_GRACE_MS = 1500, RETRY_MS = 2000;
   const encoder = new TextEncoder();
 
-  type Phase = "idle" | "starting" | "preview" | "relay";
+  type Phase = "idle" | "waiting" | "starting" | "preview" | "relay";
   let phase = $state<Phase>("idle");
   let note = $state("");
   let reading = $state<Pose | null>(null);
@@ -30,6 +30,9 @@
   const relayPortProblem = $derived(portError(relayPort.trim()) && "Must be a port from 1 to 65535.");
 
   let destroyed = false, closing = false, shown = 0;
+  // the preview watches for the program on the goggles until the user stops it or a relay starts;
+  // a new watch (a higher generation) ends the older one
+  let auto = true, generation = 0;
   let program: HostProgram | null = null;
   let stdin: WritableStreamDefaultWriter<Uint8Array> | null = null;
 
@@ -37,6 +40,7 @@
     const [h, p] = await Promise.all([RELAY_HOST_KEY, RELAY_PORT_KEY].map((k) => client.getPreference(k).catch(() => null)));
     if (h && !relayHostError(h)) relayHost = h;
     if (p && !portError(p)) relayPort = p;
+    void watch();
   });
 
   function show(p: Pose) {
@@ -49,29 +53,80 @@
     if (destroyed) return;
     phase = "idle";
     if (why) note = why;
+    clearPose();
+  }
+
+  function clearPose() {
     view?.reset();
     reading = null;
   }
 
-  async function startPreview() {
-    note = ""; phase = "starting"; closing = false;
-    try {
-      const { pid } = await client.launch(MENU_TOGGLE);
-      await client.stream.open({ pid });
-    } catch (e) { over(e instanceof Error ? e.message : String(e)); return; }
-    if (destroyed) { void client.stream.close().catch(() => {}); return; }
-    phase = "preview";
+  const sleep = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
+  /** The switch's state file (mod.json menu `state`) exists while the program runs. */
+  const running = () => client.readFile(STATE_FILE).then(() => true, () => false);
+
+  /** Reads the open stream until it ends; why it did, "" when this panel closed it. */
+  async function read(): Promise<string> {
     const packets = new Packets();
     let why = "";
     try {
       for (;;) for (const p of packets.push(await client.stream.recv())) show(poseOf(p));
     } catch (e) { if (!closing) why = `The stream ended: ${(e as Error).message}`; }
     await client.stream.close().catch(() => {});
-    over(why);
+    return why;
+  }
+
+  /** Shows the pose whenever the program runs on the goggles (a switch on its page, a host's start): waits, and tries
+   *  again every RETRY_MS, while nothing else uses the panel's stream. It never starts the program itself. */
+  async function watch() {
+    const mine = ++generation;
+    const mineStill = () => !destroyed && auto && mine === generation && (phase === "idle" || phase === "waiting");
+    while (mineStill()) {
+      phase = "waiting";
+      if (await running() && mineStill()) {
+        closing = false;
+        let opened = true;
+        try { await client.stream.open(); } catch { opened = false; }
+        if (opened && mineStill()) {
+          note = "";
+          phase = "preview";
+          const why = await read();
+          if (mine !== generation) return;
+          clearPose();
+          phase = "waiting";
+          if (why) note = why;
+          continue;
+        }
+        if (opened) { await client.stream.close().catch(() => {}); return; }
+      }
+      if (mineStill()) await sleep(RETRY_MS);
+    }
+    if (mine === generation && !destroyed && phase === "waiting") phase = "idle";
+  }
+
+  /** Starts the program on the goggles (as a tap on its switch would not: it ends with its last client) and shows its pose. */
+  async function startPreview() {
+    auto = true;
+    const mine = ++generation;
+    note = ""; phase = "starting"; closing = false;
+    try {
+      const { pid } = await client.launch(MENU_TOGGLE);
+      await client.stream.open({ pid });
+    } catch (e) { over(e instanceof Error ? e.message : String(e)); void watch(); return; }
+    if (destroyed) { void client.stream.close().catch(() => {}); return; }
+    phase = "preview";
+    const why = await read();
+    if (mine !== generation) return;
+    clearPose();
+    phase = "waiting";
+    if (why) note = why;
+    void watch();
   }
 
   async function startRelay() {
     if (!client.launchHost || relayHostProblem || relayPortProblem) return;
+    auto = false; generation++;
+    if (phase === "preview") { closing = true; await client.stream.close().catch(() => {}); }
     note = ""; phase = "starting"; closing = false;
     const h = relayHost.trim(), p = relayPort.trim();
     void client.setPreference(RELAY_HOST_KEY, h).catch(() => {});
@@ -91,19 +146,18 @@
       program = stdin = null;
       over(e instanceof Error ? e.message : String(e));
     }
+    auto = true;
+    if (!destroyed) void watch();
   }
 
   async function stop() {
     closing = true;
-    if (phase === "preview") { await client.stream.close().catch(() => {}); return; }
+    if (phase === "preview") { auto = false; await client.stream.close().catch(() => {}); return; }
     const run = program;
     if (!run) return;
     await stdin?.write(encoder.encode("q")).catch(() => {});
     setTimeout(() => void run.kill().catch(() => {}), STOP_GRACE_MS);
   }
-
-  /** The switch's state file (mod.json menu `state`) exists while the program runs. */
-  const running = () => client.readFile(STATE_FILE).then(() => true, () => false);
 
   async function recenter() {
     try {
@@ -116,15 +170,18 @@
 
   onDestroy(() => {
     destroyed = closing = true;
+    generation++;
     void client.stream.close().catch(() => {});
     void program?.kill().catch(() => {});
   });
 
-  const busy = $derived(phase !== "idle");
+  const waiting = $derived(phase === "idle" || phase === "waiting");
+  const relayBusy = $derived(phase === "starting" || phase === "relay");
   const pill = $derived(
     phase === "relay" ? { tone: "ok", text: "Relaying" }
     : phase === "preview" ? { tone: "ok", text: "Streaming" }
     : phase === "starting" ? { tone: "warn", text: "Starting" }
+    : phase === "waiting" ? { tone: "idle", text: "Waiting for the goggles" }
     : { tone: "idle", text: "Idle" },
   );
   const fmt = (v: number | undefined) => v === undefined ? "–" : `${v.toFixed(1)}°`;
@@ -152,14 +209,14 @@
       <div class="stack fields">
         <div class="field">
           <label class="small">Send to
-            <input type="text" bind:value={relayHost} disabled={busy} autocomplete="off" spellcheck="false" aria-invalid={!!relayHostProblem} />
+            <input type="text" bind:value={relayHost} disabled={relayBusy} autocomplete="off" spellcheck="false" aria-invalid={!!relayHostProblem} />
           </label>
           {#if relayHostProblem}<span class="small bad" role="alert">{relayHostProblem}</span>{/if}
           <span class="small muted">Where OpenTrack listens: this computer (127.0.0.1) or another one.</span>
         </div>
         <div class="field">
           <label class="small">UDP port
-            <input type="text" bind:value={relayPort} disabled={busy} inputmode="numeric" autocomplete="off" aria-invalid={!!relayPortProblem} />
+            <input type="text" bind:value={relayPort} disabled={relayBusy} inputmode="numeric" autocomplete="off" aria-invalid={!!relayPortProblem} />
           </label>
           {#if relayPortProblem}<span class="small bad" role="alert">{relayPortProblem}</span>{/if}
           <span class="small muted">OpenTrack's “UDP over network” port, 4242 by default.</span>
@@ -169,7 +226,7 @@
         {#if phase === "relay"}
           <button onclick={stop}>Stop relay</button>
         {:else}
-          <button class="primary" onclick={startRelay} disabled={busy || !!relayHostProblem || !!relayPortProblem}>
+          <button class="primary" onclick={startRelay} disabled={relayBusy || !!relayHostProblem || !!relayPortProblem}>
             {phase === "starting" ? "Starting…" : "Start relay"}
           </button>
         {/if}
@@ -192,11 +249,16 @@
     <div class="row actions">
       {#if phase === "preview"}
         <button onclick={stop}>Stop preview</button>
-      {:else if !client.launchHost || phase === "idle" || phase === "starting"}
-        <button onclick={startPreview} disabled={busy}>{phase === "starting" ? "Starting…" : "Show the pose"}</button>
+      {:else if phase !== "relay"}
+        <button onclick={startPreview} disabled={phase === "starting"}>{phase === "starting" ? "Starting…" : waiting ? "Start OpenTrack on the goggles" : "Show the pose"}</button>
       {/if}
       <button onclick={recenter} disabled={phase === "starting"}>Recenter</button>
     </div>
+    {#if phase === "waiting"}
+      <p class="small muted center" role="status">Waiting for OpenTrack on the goggles. The pose appears when it runs: switch it on (More → tinkerglass → Mods → OpenTrack), or start it here.</p>
+    {:else if phase === "idle"}
+      <p class="small muted center">Not watching. Start OpenTrack on the goggles to see the pose.</p>
+    {/if}
     <p class="small muted">Recenter makes where the head points now straight ahead (yaw has no fixed zero; pitch and roll follow gravity).</p>
   </section>
 
@@ -217,5 +279,6 @@
   .readout dt { color: var(--muted); }
   .readout dd { margin: 0; text-align: right; }
   .actions { justify-content: center; }
+  .center { text-align: center; }
   .dim { opacity: 0.55; }
 </style>

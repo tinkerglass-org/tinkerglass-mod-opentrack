@@ -7,7 +7,7 @@
 
   let { client, onerror }: { client: PanelClient; onerror?: (message: string) => void } = $props();
 
-  const fields = Object.entries(client.manifest.config ?? {});
+  const fields = $derived(Object.entries(client.manifest.config ?? {}));
   const check: Record<string, (v: string) => string | null> = {
     host: (v) => { const e = addressError(v); return e && `Must be ${e}.`; },
     port: (v) => { const e = portError(v); return e && `Must be ${e}.`; },

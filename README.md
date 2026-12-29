@@ -46,6 +46,9 @@ The mod's panel in the web app and the desktop app:
   downloads the program and asks once) and shows its pose. The program ends with the panel.
   In a browser, *Show the pose here* opens the link stream in the page instead, without a relay.
 - The 3D pose view, a readout and a **Recenter** button (`r` to the program, `R` on the stream, or the goggles' menu action).
+  The page watches for the program on the goggles and shows its pose as soon as it runs (switched on, or started by a host),
+  trying again every two seconds and after it ended. It never starts the program by itself; *Start OpenTrack on the goggles*
+  does, and *Stop preview* ends the watch. Starting the relay stops the preview and resumes it when the relay ends.
 
 ## On the goggles
 
