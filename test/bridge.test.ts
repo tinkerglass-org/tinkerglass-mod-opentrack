@@ -11,7 +11,7 @@ import { buildHostHub } from "../../../device/runtime/tgd/test/hostbuild.ts";
 import { gen, genMod } from "../../../host/cli/src/gen.ts";
 import { killAll, tmpDir } from "../../../host/leftovers.ts";
 import { linuxC } from "../../../host/testing.ts";
-import { decode, PACKET, Packets, RECENTER } from "../host/relay.ts";
+import { decode, PACKET, Packets, QUIT, RECENTER } from "../host/relay.ts";
 
 const { after, before, test } = linuxC;
 
@@ -169,4 +169,49 @@ test("without a hub it waits and picks one up that starts later", { timeout: 60_
 test("recenter says so when nothing runs", () => {
   const r = makeRoot();
   assert.throws(() => execFileSync(OPENTRACK, ["recenter"], { env: r.env, stdio: "pipe" }), /opentrack is not running/);
+});
+
+test("send off: no UDP from the goggles, and the stream still serves", { timeout: 60_000 }, async () => {
+  const udp = await udpPort();
+  const r = makeRoot(`send=0\nhost=127.0.0.1\nport=${udp.address().port}\n`);
+  await startHub(r);
+  let n = 0;
+  udp.on("message", () => n++);
+  const { p, exited } = start(r, "menu");
+  await until(() => /sending from the goggles is off/.test(log(r)), 4000, "log line");
+  await sleep(500);
+  assert.equal(n, 0);
+  assert.equal(mcu(r), "", "nothing wants the data");
+  const { c, yaw } = await streamClient(r);
+  await until(() => yaw.length >= 20, 6000, "packets");
+  assert.equal(n, 0);
+  c.destroy();
+  writeFileSync(r.conf, `send=1\nhost=127.0.0.1\nport=${udp.address().port}\n`);
+  await until(() => n >= 10, 6000, "datagrams once sending is on");
+  p.kill("SIGTERM");
+  assert.equal(await exited, 0);
+  udp.close();
+});
+
+test("serve stays without a client, a stream client ends it with the quit byte", { timeout: 60_000 }, async () => {
+  const r = makeRoot();
+  await startHub(r);
+  const p = spawn(OPENTRACK, ["serve"], { env: r.env, stdio: "ignore" });
+  procs.push(p);
+  const exited = new Promise<number | null>((ok) => p.once("exit", (code) => ok(code)));
+  await until(() => existsSync(join(r.run, "opentrack/ready")), 4000, "ready");
+  assert.match(readFileSync(join(r.run, "opentrack/ready"), "utf8"), /^\d+\n$/);
+  await sleep(1500);
+  assert.equal(p.exitCode, null, "it stays with no client");
+  const { c, yaw } = await streamClient(r);
+  await until(() => yaw.length >= 20, 6000, "packets");
+  c.destroy();
+  await sleep(500);
+  assert.equal(p.exitCode, null, "it stays after the client left");
+  const again = await streamClient(r);
+  again.c.write(QUIT);
+  assert.equal(await exited, 0);
+  await until(() => mcu(r) === "off", 3000, "MCU off");
+  assert.ok(!existsSync(join(r.run, "opentrack/opentrack.pid")));
+  assert.ok(!existsSync(join(r.run, "opentrack/ready")));
 });

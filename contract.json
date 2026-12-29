@@ -7,13 +7,14 @@
     "default_port": 4242,
     "$packet_bytes": "OpenTrack's 'UDP over network' input: six little-endian doubles x, y, z (cm), yaw, pitch, roll (degrees). The link stream carries the same 48 bytes back to back.",
     "packet_bytes": 48,
-    "$recenter_byte": "Host to goggles on the link stream: this byte ('R') recenters yaw. Any other byte is ignored.",
     "recenter_byte": 82,
     "clients_max": 4,
     "config_max": 1024,
     "hub_retry_ms": 1000,
     "first_client_ms": 15000,
     "takeover_ms": 5000,
-    "log_max_bytes": 65536
+    "log_max_bytes": 65536,
+    "$bytes": "Host to goggles on the link stream: recenter_byte ('R') recenters yaw, quit_byte ('Q') ends the program. Any other byte is ignored.",
+    "quit_byte": 81
   }
 }

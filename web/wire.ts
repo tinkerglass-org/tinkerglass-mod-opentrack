@@ -1,10 +1,11 @@
 // What the goggles' program sends on its link stream: OpenTrack datagrams of PACKET bytes back to
 // back, cut at any byte. The panel and `tg run opentrack` read it the same way. A host sends
-// RECENTER to the goggles.
+// RECENTER or QUIT to the goggles.
 import contract from "../contract.json" with { type: "json" };
 
 export const PACKET: number = contract.opentrack.packet_bytes;
 export const RECENTER = Uint8Array.of(contract.opentrack.recenter_byte);
+export const QUIT = Uint8Array.of(contract.opentrack.quit_byte);
 
 export interface Pose { yaw: number; pitch: number; roll: number }
 

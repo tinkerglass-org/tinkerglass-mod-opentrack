@@ -16,7 +16,7 @@ Pitch and roll are gravity-referenced.
 
 ## Two ways to reach OpenTrack
 
-**From the goggles over the network.** Set *PC address* (an IPv4 address) and *UDP port* on the
+**From the goggles over the network.** Switch *Send from the goggles* on and set *PC address* (an IPv4 address) and *UDP port* on the
 mod's page in the web app or with `tg config opentrack host=192.168.4.2`, then switch OpenTrack on
 (More → tinkerglass → Mods → OpenTrack). The goggles send UDP to that address over any network they
 share with the PC: the Network mod's hotspot or Wi-Fi, or the USB RNDIS network. A changed address
@@ -41,14 +41,15 @@ enhanced on Windows; Wine on Linux). Those settings are OpenTrack's own.
 
 The mod's panel in the web app and the desktop app:
 
-- **Send from the goggles**: the PC address and UDP port (the `host` and `port` settings), checked and saved to the goggles.
+- **Start / Stop** at the top: switches OpenTrack on the goggles like its switch does (`opentrack serve`, ended with the quit byte `Q` on its stream).
+- **Send from the goggles**: a switch (the `send` setting, saved at once) and, while it is on, the PC address and UDP port (`host` and `port`), checked and saved with Save.
 - **Over USB**: *Start relay* runs `tg run opentrack --udp=HOST:PORT` on this computer (desktop app only; the first start
   downloads the program and asks once) and shows its pose. The program ends with the panel.
   In a browser, *Show the pose here* opens the link stream in the page instead, without a relay.
 - The 3D pose view, a readout and a **Recenter** button (`r` to the program, `R` on the stream, or the goggles' menu action).
   The page watches for the program on the goggles and shows its pose as soon as it runs (switched on, or started by a host),
-  trying again every two seconds and after it ended. It never starts the program by itself; *Start OpenTrack on the goggles*
-  does, and *Stop preview* ends the watch. Starting the relay stops the preview and resumes it when the relay ends.
+  trying again every two seconds and after it ended. It never starts the program by itself (Start does), and *Stop preview*
+  ends the watch. Starting the relay stops the preview and resumes it when the relay ends.
 
 ## On the goggles
 
@@ -56,7 +57,7 @@ The mod's panel in the web app and the desktop app:
   runs only while a PC address is set or a PC is connected to the link stream (the hub starts the
   MCU stream for its first subscriber and stops it with the last).
 - **Recenter** (a row on the mod's page) makes where the head points now straight ahead:
-  `opentrack recenter` signals the running program. Over the stream a host sends the byte `R`.
+  `opentrack recenter` signals the running program. Over the stream a host sends the byte `R`, and `Q` ends the program.
 - Home shows *Tracking* while samples arrive, *Waiting for the hub* when core.hub does not answer
   (the program tries again every second), and *Idle* when nothing wants the data.
 - A program started by `tg run opentrack` replaces a running one (the switch is then off) and ends

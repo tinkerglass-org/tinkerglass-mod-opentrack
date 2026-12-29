@@ -69,19 +69,32 @@
     }
   ],
   "config": {
+    "send": {
+      "type": "bool",
+      "label": "Send from the goggles",
+      "default": true,
+      "live": true,
+      "help": "Send the head orientation as UDP to the PC address below while OpenTrack is on. Off: nothing is sent from the goggles (tg run opentrack relays over USB instead)."
+    },
     "host": {
       "type": "string",
       "label": "PC address",
       "default": "",
       "live": true,
-      "help": "IPv4 address of the PC that runs OpenTrack: the goggles send UDP to it, whatever network connects them. Empty: no UDP from the goggles (tg run opentrack relays over USB instead)."
+      "help": "IPv4 address of the PC that runs OpenTrack: the goggles send UDP to it, whatever network connects them. Empty: no UDP from the goggles.",
+      "when": {
+        "send": true
+      }
     },
     "port": {
       "type": "string",
       "label": "UDP port",
       "default": "4242",
       "live": true,
-      "help": "OpenTrack's \"UDP over network\" port on the PC, 1 to 65535."
+      "help": "OpenTrack's \"UDP over network\" port on the PC, 1 to 65535.",
+      "when": {
+        "send": true
+      }
     }
   },
   "home": {

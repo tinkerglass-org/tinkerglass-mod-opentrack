@@ -2,7 +2,7 @@
 import type { Pipe } from "#tg/core/link.ts";
 import { Packets } from "../web/wire.ts";
 
-export { decode, PACKET, Packets, RECENTER } from "../web/wire.ts";
+export { decode, PACKET, Packets, QUIT, RECENTER } from "../web/wire.ts";
 
 /** Hands every packet of the stream to `emit` until it ends; resolves with why it did. */
 export async function relay(stream: Pipe, emit: (packet: Uint8Array) => void): Promise<string> {

@@ -10,9 +10,11 @@
  * The host's side of the stream may send 'R' to recenter.
  *
  *   opentrack            start; a tap on its switch stops a running one (TG_LAUNCHED_BY=menu)
+ *   opentrack serve      start and stay, as a tap does, replacing a running one (a host's switch on)
  *   opentrack recenter   ask the running one to recenter (SIGUSR1)
  *
- * Started by a launch request (a host) it serves that host and ends with its last client.
+ * Started otherwise by a launch request (a host) it serves that host and ends with its last client.
+ * A stream client ends it with the quit byte.
  */
 #define _GNU_SOURCE
 #include <arpa/inet.h>
@@ -48,7 +50,7 @@ static int g_recenter = 1;                  /* the next sample defines "straight
 static float g_yaw0;
 static FILE *g_log;
 
-typedef struct { char host[48]; int port; } cfg_t;
+typedef struct { char host[48]; int port, send; } cfg_t;
 
 static int g_udp = -1;                      /* UDP socket while a PC address is set */
 static struct sockaddr_in g_to;
@@ -105,7 +107,7 @@ static int conf_value(const char *text, const char *key, char *out, size_t n) {
     return 0;
 }
 
-/* $TG_CONFIG_FILE: host (the PC's IPv4 address, empty: no UDP from the goggles) and port */
+/* $TG_CONFIG_FILE: send (UDP from the goggles on or off), host (the PC's IPv4 address, empty: no UDP) and port */
 static void read_config(cfg_t *c) {
     char text[TG_OPENTRACK_CONFIG_MAX], v[48];
     const char *env = getenv("TG_CONFIG_FILE");
@@ -113,11 +115,13 @@ static void read_config(cfg_t *c) {
     snprintf(path, sizeof path, "%s", env && *env ? env : TG_PATH_CONFIG "/opentrack.conf");
     memset(c, 0, sizeof *c);
     c->port = TG_OPENTRACK_DEFAULT_PORT;
+    c->send = 1;
     int fd = open(path, O_RDONLY | O_CLOEXEC);
     ssize_t n = fd < 0 ? -1 : read(fd, text, sizeof text - 1);
     if (fd >= 0) close(fd);
     if (n <= 0) return;
     text[n] = 0;
+    if (conf_value(text, "send", v, sizeof v)) c->send = strcmp(v, "0") != 0;
     if (conf_value(text, "host", c->host, sizeof c->host)) {
         char *s = c->host;
         while (*s == ' ') s++;
@@ -138,6 +142,7 @@ static void apply_config(void) {
     if (!memcmp(&c, &g_cfg, sizeof c)) return;
     g_cfg = c;
     if (g_udp >= 0) { close(g_udp); g_udp = -1; }
+    if (!c.send) { vlog("sending from the goggles is off"); return; }
     if (!c.host[0]) { vlog("no UDP target (host is empty)"); return; }
     memset(&g_to, 0, sizeof g_to);
     g_to.sin_family = AF_INET;
@@ -384,6 +389,7 @@ static void serve(int sls, int session) {
             if (r == 0 || (r < 0 && errno != EAGAIN && errno != EINTR)) { drop_client(i); continue; }
             for (ssize_t k = 0; k < r; k++)
                 if (in[k] == TG_OPENTRACK_RECENTER_BYTE) g_recenter = 1;
+                else if (in[k] == TG_OPENTRACK_QUIT_BYTE) { vlog("a client asked to quit"); g_exit = 1; }
         }
         if (pf[0].revents & POLLIN) {
             int c = tg_stream_accept(sls, 0);
@@ -402,12 +408,14 @@ static void serve(int sls, int session) {
 
 int main(int argc, char **argv) {
     if (argc == 2 && !strcmp(argv[1], "recenter")) return recenter_running();
-    if (argc != 1) {
-        fprintf(stderr, "usage: %s [recenter]\n", argv[0]);
+    int serve_on = argc == 2 && !strcmp(argv[1], "serve");
+    if (argc != 1 && !serve_on) {
+        fprintf(stderr, "usage: %s [serve | recenter]\n", argv[0]);
         return 2;
     }
     const char *by = getenv("TG_LAUNCHED_BY");
     int tap = by && !strcmp(by, "menu");
+    int stays = tap || serve_on;
     struct sigaction sa;
     memset(&sa, 0, sizeof sa);
     sa.sa_handler = on_signal;                  /* no SA_RESTART: poll returns */
@@ -416,7 +424,7 @@ int main(int argc, char **argv) {
     sigaction(SIGUSR1, &sa, NULL);
     signal(SIGPIPE, SIG_IGN);
 
-    int c = claim(tap);
+    int c = claim(tap && !serve_on);
     if (c < 0) {
         fprintf(stderr, "[opentrack] the running one does not exit\n");
         return 1;
@@ -429,10 +437,10 @@ int main(int argc, char **argv) {
     int sls = tg_stream_listen("opentrack");
     if (sls < 0) {
         vlog("cannot offer the link stream: %s", strerror(errno));
-        if (!tap) return 1;                      /* a host asked for the stream */
+        if (!stays) return 1;                    /* a host asked for the stream */
     }
-    vlog("opentrack starting (%s)", tap ? "switched on" : "asked by a host");
-    serve(sls, !tap);
+    vlog("opentrack starting (%s)", stays ? "switched on" : "asked by a host");
+    serve(sls, !stays);
     if (sls >= 0) close(sls);
     for (int i = 0; i < g_nclients; i++) close(g_clients[i]);
     vlog("exiting");
