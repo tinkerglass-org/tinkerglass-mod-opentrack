@@ -51,13 +51,15 @@
 </script>
 
 {#if ready}
-  <form class="stack fields" onsubmit={(e) => { e.preventDefault(); void save(); }}>
+  <!-- not a <form>: the panel's frame is sandboxed without allow-forms, which blocks a submit before its event -->
+  <div class="stack fields" role="group" aria-label="Settings">
     {#each fields as [key, f] (key)}
       <div class="field">
         <label class="small">{f.label}
           <input id="ot-{key}" type="text" bind:value={values[key]} disabled={saving} autocomplete="off" spellcheck="false"
             inputmode={key === "port" ? "numeric" : "decimal"} placeholder={key === "host" ? "192.168.4.2" : undefined}
-            aria-invalid={!!problems[key]} aria-describedby="ot-{key}-help" oninput={() => { justSaved = false; }} />
+            aria-invalid={!!problems[key]} aria-describedby="ot-{key}-help" oninput={() => { justSaved = false; }}
+            onkeydown={(e) => { if (e.key === "Enter") { e.preventDefault(); void save(); } }} />
         </label>
         {#if problems[key]}<span class="small bad" role="alert">{problems[key]}</span>{/if}
         {#if f.help}<span class="small muted" id="ot-{key}-help">{f.help}</span>{/if}
@@ -69,7 +71,7 @@
         <span class="small">You have unsaved changes.</span>
         <div class="row">
           <button type="button" class="ghost" onclick={discard} disabled={saving}>Discard</button>
-          <button class="primary" disabled={saving || invalid}>{saving ? "Saving…" : "Save"}</button>
+          <button type="button" class="primary" onclick={() => void save()} disabled={saving || invalid}>{saving ? "Saving…" : "Save"}</button>
         </div>
       </div>
     {:else if justSaved}
@@ -78,7 +80,7 @@
       <p class="small muted save-hint">Changes are saved only when you click Save.</p>
     {/if}
     {#if failure}<p class="small bad" role="alert">{failure}</p>{/if}
-  </form>
+  </div>
 {:else}
   <p class="small muted" role="status">Loading…</p>
 {/if}
