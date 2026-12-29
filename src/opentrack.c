@@ -319,10 +319,11 @@ static int recenter_running(void) {
     return 0;
 }
 
-/* a pid in `path`, for the menu's switch (state) and core.link's Launch (ready) */
-static void marker_write(const char *path) {
+/* A pid in `path`: with the lines tg_status_self adds for the menu's switch (state), the pid
+ * alone for core.link's Launch (ready). */
+static void marker_write(const char *path, int plain) {
     char text[128];
-    int n = tg_status_self(text, sizeof text);
+    int n = plain ? snprintf(text, sizeof text, "%d\n", (int)getpid()) : tg_status_self(text, sizeof text);
     if (n < 0 || (size_t)n >= sizeof text || tg_status_store(path, text) < 0)
         vlog("cannot write %s: %s", path, strerror(errno));
 }
@@ -331,7 +332,7 @@ static void marker_remove(const char *path) {
     char text[128] = "";
     if (tg_status_read(path, text, sizeof text) == 0) {
         const char *p = strstr(text, "pid=");
-        if (p && atoi(p + 4) == (int)getpid()) unlink(path);
+        if (atoi(p ? p + 4 : text) == (int)getpid()) unlink(path);
     }
 }
 
@@ -349,8 +350,8 @@ static void serve(int sls, int session) {
     char state[256], ready[256];
     snprintf(state, sizeof state, "%s", run_path(TG_OPENTRACK_STATE_FILE));
     snprintf(ready, sizeof ready, "%s", run_path(TG_FILE_APP_READY));
-    marker_write(state);
-    marker_write(ready);
+    marker_write(state, 0);
+    marker_write(ready, 1);
     uint64_t started = now_ms();
     int had_client = 0;
     apply_config();
