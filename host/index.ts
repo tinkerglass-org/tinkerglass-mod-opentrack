@@ -9,7 +9,6 @@ import { decode, RECENTER, relay } from "./relay.ts";
 
 const SERVICE = "opentrack";
 const READY_MS = 8000;
-const PRINT_MS = 100;
 
 const log = (s: string) => void process.stderr.write(`${s}\n`);
 
@@ -18,7 +17,7 @@ async function start(link: ControlLink): Promise<LinkStream> {
   return link.openStream(SERVICE, pid);
 }
 
-async function run(target: Target, print: boolean): Promise<string> {
+async function run(target: Target, print: boolean, hz: number): Promise<string> {
   const link = await connectCliUsb("tg opentrack");
   if (!link) throw new Error("no goggles in the tinkerglass USB mode on USB, or their link is in use");
   const udp = createSocket("udp4");
@@ -41,7 +40,7 @@ async function run(target: Target, print: boolean): Promise<string> {
     return await relay(stream, (p) => {
       udp.send(p, target.port, target.host, () => {});
       const now = Date.now();
-      if (print && now - shown >= PRINT_MS) {
+      if (print && now - shown >= 1000 / hz) {
         shown = now;
         const [, , , yaw, pitch, roll] = decode(p);
         process.stdout.write(`yaw=${yaw.toFixed(2)} pitch=${pitch.toFixed(2)} roll=${roll.toFixed(2)}\n`);
@@ -58,7 +57,7 @@ async function run(target: Target, print: boolean): Promise<string> {
 async function main(argv: string[]): Promise<void> {
   const job = parseOptions(argv);
   if (job.do === "help") { process.stdout.write(USAGE); return; }
-  log(`head tracking ended: ${await run(job.target, job.print)}`);
+  log(`head tracking ended: ${await run(job.target, job.print, job.hz)}`);
 }
 
 const code = await main(process.argv.slice(2)).then(() => 0, (e: Error) => { log(e.message); return 1; });

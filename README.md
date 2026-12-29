@@ -27,7 +27,7 @@ or port takes effect within a second. The datagrams have no password or encrypti
 ```sh
 tg run opentrack                       # to OpenTrack on this computer, 127.0.0.1:4242
 tg run opentrack --udp=192.168.1.20    # to OpenTrack on another computer
-tg run opentrack --print               # also show the pose
+tg run opentrack --print [--hz=30]     # also print the pose
 ```
 
 It starts the goggles' program and reads its link stream (`tg_stream.h`), which carries the same
@@ -36,6 +36,16 @@ goggles' program ends with it. It needs the tinkerglass USB mode and takes a fre
 
 In OpenTrack: *Input* = "UDP over network", port 4242, then the output for the game (freetrack 2.0
 enhanced on Windows; Wine on Linux). Those settings are OpenTrack's own.
+
+## Web panel
+
+The mod's panel in the web app and the desktop app:
+
+- **Send from the goggles**: the PC address and UDP port (the `host` and `port` settings), checked and saved to the goggles.
+- **Over USB**: *Start relay* runs `tg run opentrack --udp=HOST:PORT` on this computer (desktop app only; the first start
+  downloads the program and asks once) and shows its pose. The program ends with the panel.
+  In a browser, *Show the pose here* opens the link stream in the page instead, without a relay.
+- The 3D pose view, a readout and a **Recenter** button (`r` to the program, `R` on the stream, or the goggles' menu action).
 
 ## On the goggles
 
@@ -68,4 +78,4 @@ pnpm exec tsx --test --test-force-exit mods/opentrack/test/*.test.ts
 ```
 
 `test/bridge.test.ts` builds the program for the host and runs it against the host hub (Linux with a
-C compiler, e.g. in the container of `tg dev test`); `test/relay.test.ts` covers the PC side.
+C compiler, e.g. in the container of `tg dev test`); `test/relay.test.ts` and `test/panel.test.ts` cover the PC side and the panel's logic.

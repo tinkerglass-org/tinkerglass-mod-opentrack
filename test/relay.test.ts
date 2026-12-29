@@ -48,8 +48,10 @@ test("--udp takes a host with an optional port", () => {
 });
 
 test("the defaults send to OpenTrack on this computer", () => {
-  assert.deepEqual(parseOptions([]), { do: "relay", target: DEFAULT_TARGET, print: false });
-  assert.deepEqual(parseOptions(["--print", "--udp=h:1"]), { do: "relay", target: { host: "h", port: 1 }, print: true });
+  assert.deepEqual(parseOptions([]), { do: "relay", target: DEFAULT_TARGET, print: false, hz: 10 });
+  assert.deepEqual(parseOptions(["--print", "--udp=h:1"]), { do: "relay", target: { host: "h", port: 1 }, print: true, hz: 10 });
+  assert.equal((parseOptions(["--print", "--hz=30"]) as { hz: number }).hz, 30);
+  for (const bad of [["--hz=30"], ["--print", "--hz=0"], ["--print", "--hz=x"]]) assert.throws(() => parseOptions(bad), /--hz/);
   assert.equal(parseOptions(["-h"]).do, "help");
   assert.throws(() => parseOptions(["--nope"]), /Unknown option/);
 });

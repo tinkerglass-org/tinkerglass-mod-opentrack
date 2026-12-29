@@ -6,7 +6,7 @@
   "name": "OpenTrack",
   "version": "0.1.0",
   "summary": "Head tracking for games: the goggles' head orientation as OpenTrack UDP, over the network or USB.",
-  "description": "Sends the head orientation of the goggles' IMU to OpenTrack's \"UDP over network\" input (six little-endian doubles: x, y, z, yaw, pitch, roll). Two ways: the goggles send UDP to the PC address set here, over the Network mod's link or any other network the PC and the goggles share; or tg run opentrack on the PC reads the same data over the USB cable and relays it to UDP on the PC itself (127.0.0.1:4242 by default). The goggles' IMU runs only while one of them is in use. Start it with its switch (More → tinkerglass → Mods → OpenTrack), or with tg run opentrack. Recenter with the page's Recenter row or r in tg run opentrack.",
+  "description": "Sends the head orientation of the goggles' IMU to OpenTrack's \"UDP over network\" input (six little-endian doubles: x, y, z, yaw, pitch, roll). Two ways: the goggles send UDP to the PC address set here, over the Network mod's link or any other network the PC and the goggles share; or tg run opentrack on the PC reads the same data over the USB cable and relays it to UDP on the PC itself (127.0.0.1:4242 by default). The goggles' IMU runs only while one of them is in use. Start it with its switch (More → tinkerglass → Mods → OpenTrack), or with tg run opentrack. The web panel sets the address, shows the pose and starts the relay in the desktop app. Recenter with the page's Recenter row, the panel's button or r in tg run opentrack.",
   "authors": [
     {
       "name": "Steffen Vogel",
@@ -103,10 +103,16 @@
   "page": {
     "status": true
   },
+  "web": {
+    "panel": "web/Panel.svelte"
+  },
   "host": {
     "any": {
       "file": "opentrack.tar.gz",
-      "run": ["node", "./main.mjs"]
+      "run": [
+        "node",
+        "./main.mjs"
+      ]
     }
   }
 }
