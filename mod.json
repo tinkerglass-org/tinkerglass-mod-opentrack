@@ -1,5 +1,5 @@
 {
-  "$schema": "https://tinkerglass.org/contract/mod.schema.json",
+  "$schema": "https://raw.githubusercontent.com/tinkerglass-org/tinkerglass/refs/heads/main/contract/mod.schema.json",
   "schema": 3,
   "sdk": "^1.10.0",
   "id": "opentrack",
