@@ -1,6 +1,6 @@
 # OpenTrack
 
-The DJI Goggles 3's head orientation as [OpenTrack](https://github.com/opentrack/opentrack)'s
+The head orientation of the DJI Goggles 3 (firmware 01.00.1600) or Goggles N3 (01.00.1500) as [OpenTrack](https://github.com/opentrack/opentrack)'s
 **"UDP over network"** input, for games and simulators with head tracking. It replaces the head
 tracking PC Display had.
 
